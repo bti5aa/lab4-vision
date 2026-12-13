@@ -1,231 +1,143 @@
 # ROS 2 Lab 4 – Face Detection Using OpenCV
 
-## Robotics Course – Advanced ROS 2
+## Project Overview
 
-### Project Overview
+This project implements a ROS 2 Jazzy face-detection pipeline using Python, OpenCV, and custom ROS 2 messages.
 
-This project implements a real-time face detection pipeline using ROS 2 Jazzy, Python, and OpenCV.
+The system contains two nodes:
 
-The system consists of two ROS 2 nodes:
+1. **Image Publisher:** Tries webcam index 0 first. If the webcam is unavailable, it searches the workspace for a playable video file and publishes frames to `/image_raw`.
+2. **Face Detection:** Subscribes to `/image_raw`, detects faces using the OpenCV Haar Cascade classifier, draws bounding boxes, and publishes annotated images and detection coordinates.
 
-1. **Image Publisher Node:** Reads frames from a video file or webcam and publishes them to `/image_raw`.
-2. **Face Detection Node:** Receives image frames, detects faces using the OpenCV Haar Cascade classifier, draws bounding boxes, and publishes detection results.
+## Packages
 
-The project also implements custom ROS 2 messages to communicate bounding box coordinates.
+### `lab4_interfaces`
 
-## Technologies Used
+Custom message definitions:
 
-- ROS 2 Jazzy
-- Python 3
-- OpenCV
-- rclpy
-- cv_bridge
-- sensor_msgs
-- Custom ROS 2 Interfaces
-- rqt_image_view
+- `BBox.msg`: `float64 x, y, w, h`
+- `BBoxArray.msg`: array of `BBox` messages
 
-## Project Structure
+### `lab4_vision`
 
-```text
-lab4_ws/
-└── src/
-    ├── lab4_interfaces/
-    │   ├── msg/
-    │   │   ├── BBox.msg
-    │   │   └── BBoxArray.msg
-    │   ├── CMakeLists.txt
-    │   └── package.xml
-    │
-    └── lab4_vision/
-        ├── lab4_vision/
-        │   ├── __init__.py
-        │   ├── image_publisher.py
-        │   └── detection_node.py
-        ├── resource/
-        ├── package.xml
-        ├── setup.py
-        └── setup.cfg
-```
+Python ROS 2 nodes:
 
-## Custom Message Definitions
-
-### 1. BBox.msg
-
-Defines the coordinates and dimensions of a detected object.
-
-```text
-float64 x
-float64 y
-float64 w
-float64 h
-```
-
-### 2. BBoxArray.msg
-
-Stores multiple bounding boxes in a single message.
-
-```text
-BBox[] boxes
-```
-
-## ROS 2 Nodes
-
-### Image Publisher Node
-
-- Reads frames from a video file or webcam.
-- Converts OpenCV frames into ROS 2 Image messages using CvBridge.
-- Publishes frames to `/image_raw`.
-- Adds timestamp and camera frame information.
-
-### Face Detection Node
-
-- Subscribes to `/image_raw`.
-- Converts incoming images to grayscale.
-- Uses Haar Cascade for face detection.
-- Draws green bounding boxes around detected faces.
-- Publishes annotated images to `/image_with_detection`.
-- Publishes bounding box coordinates to `/raw_detection`.
+- `image_publisher`
+- `detection_node`
 
 ## ROS 2 Topics
 
 | Topic | Message Type | Description |
 |---|---|---|
-| `/image_raw` | sensor_msgs/msg/Image | Input image frames |
-| `/image_with_detection` | sensor_msgs/msg/Image | Images with detected faces |
-| `/raw_detection` | lab4_interfaces/msg/BBoxArray | Bounding box coordinates |
+| `/image_raw` | `sensor_msgs/msg/Image` | Original webcam or video frames |
+| `/image_with_detection` | `sensor_msgs/msg/Image` | Frames annotated with detected faces |
+| `/raw_detection` | `lab4_interfaces/msg/BBoxArray` | Bounding-box coordinates in pixels |
 
-## Installation Requirements
+## Requirements
 
-Install the required dependencies:
+- Ubuntu 24.04
+- ROS 2 Jazzy
+- Python 3
+- OpenCV (`python3-opencv`)
+- `cv_bridge`
+- `rqt_image_view`
+
+Install the main dependencies if needed:
 
 ```bash
 sudo apt update
-
-sudo apt install -y \
-python3-opencv \
-ros-jazzy-cv-bridge \
-ros-jazzy-rqt-image-view \
-ros-jazzy-image-transport \
-python3-colcon-common-extensions \
-ros-jazzy-rosidl-default-generators \
-ros-jazzy-rosidl-default-runtime
+sudo apt install -y python3-opencv ros-jazzy-cv-bridge ros-jazzy-rqt-image-view python3-colcon-common-extensions
 ```
 
-## Build Instructions
+## Build
 
-Navigate to the workspace:
-
-```bash
-cd ~/lab4_ws
-```
-
-Source ROS 2:
+Open a terminal and run:
 
 ```bash
 source /opt/ros/jazzy/setup.bash
-```
-
-Build the packages:
-
-```bash
+cd ~/lab4_ws
 colcon build --packages-up-to lab4_vision
-```
-
-Source the workspace:
-
-```bash
 source install/setup.bash
 ```
 
-## Running the Project
+## Run the Project
 
-Run each node in a separate terminal.
+Run each command in a separate terminal. Source both ROS 2 and the workspace in every terminal.
 
 ### Terminal 1 – Image Publisher
-
-For video input:
 
 ```bash
 source /opt/ros/jazzy/setup.bash
 source ~/lab4_ws/install/setup.bash
-
-ros2 run lab4_vision image_publisher --ros-args \
--p video_source:=/home/bti5a/lab4_ws/videos/sample_video.mp4
+ros2 run lab4_vision image_publisher
 ```
 
-Replace the video path with your own video location when necessary.
+The node tries webcam index 0 first. If the webcam cannot be opened, it searches recursively inside `~/lab4_ws` for playable `.mp4`, `.avi`, `.mov`, or `.mkv` files. Put a video somewhere inside the workspace if no webcam is available. The selected video loops when it reaches the end.
+
+To use a different webcam index:
+
+```bash
+ros2 run lab4_vision image_publisher --ros-args -p camera_index:=1
+```
 
 ### Terminal 2 – Face Detection
 
 ```bash
 source /opt/ros/jazzy/setup.bash
 source ~/lab4_ws/install/setup.bash
-
 ros2 run lab4_vision detection_node
 ```
 
-### Terminal 3 – Image Visualization
+### Terminal 3 – View the Annotated Image
 
 ```bash
 source /opt/ros/jazzy/setup.bash
 source ~/lab4_ws/install/setup.bash
-
-ros2 run rqt_image_view rqt_image_view
+rqt_image_view
 ```
 
-Select:
+Select the `/image_with_detection` topic.
 
-```text
-/image_with_detection
-```
-
-### Terminal 4 – Detection Results
-
-To inspect bounding box coordinates:
+### Terminal 4 – Inspect Bounding Boxes
 
 ```bash
+source /opt/ros/jazzy/setup.bash
+source ~/lab4_ws/install/setup.bash
 ros2 topic echo /raw_detection
 ```
 
-## Testing and Validation
+To inspect the custom message definition:
 
-The following tests were performed:
-
-- Verified successful compilation using `colcon build`.
-- Verified both ROS 2 executables.
-- Confirmed that the publisher publishes images on `/image_raw`.
-- Confirmed that the detection node processes incoming images.
-- Verified annotated image output on `/image_with_detection`.
-- Verified bounding box coordinates on `/raw_detection`.
-- Visualized the detection results using `rqt_image_view`.
-
-Example detection output:
-
-```yaml
-boxes:
-- x: 340.0
-  y: 128.0
-  w: 102.0
-  h: 102.0
+```bash
+ros2 interface show lab4_interfaces/msg/BBoxArray
 ```
 
-The coordinates represent the bounding box position and dimensions in pixels.
+## Face Detection Model
 
-## Notes
-
-- The project was developed and tested using ROS 2 Jazzy on Ubuntu 24.04 through WSL.
-- A video file was used as the image source because the WSL webcam device was unavailable.
-- The Haar Cascade XML classifier is required for face detection.
-- The classifier path used in this implementation is:
+The detection node uses the OpenCV Haar Cascade file at:
 
 ```text
 /usr/share/opencv4/haarcascades/haarcascade_frontalface_default.xml
 ```
 
+Make sure this file is available on the system running the node.
+
+## Validation Performed
+
+- Built the ROS 2 packages with `colcon build --packages-up-to lab4_vision`.
+- Confirmed the publisher and detection executables are available.
+- Confirmed image publication on `/image_raw`.
+- Viewed annotated frames on `/image_with_detection` using `rqt_image_view`.
+- Inspected bounding-box messages on `/raw_detection`.
+
+## Notes
+
+- Developed and tested with ROS 2 Jazzy on Ubuntu 24.04 under WSL.
+- In the tested WSL environment, webcam index 0 was unavailable, so the publisher successfully fell back to `videos/sample_video.mp4`.
+- Video files are intentionally excluded from this repository. Add your own supported video file inside `~/lab4_ws` when needed.
+
 ## Author
 
-**Youssef Ehab Hamdy**
-
-Robotics Course – Lab 4
+Youssef Ehab Hamdy
 
 Alexandria Faculty of Engineering
